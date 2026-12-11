@@ -21,12 +21,12 @@ INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
 
 Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành họ tên không dấu và MSSV của mình, rồi **tự** điền.
 
-## HoVaTen-MSSV
+## DoMinhHoang-2A202603554
 
-- Vai trò:
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+- Vai trò: Infra & Sweep Lead; giữ endpoint model cho cả nhóm đến hết stress.
+- Phần đã làm (file / commit): host `Qwen/Qwen3-VL-4B-Instruct` (4-bit NF4) trên Colab T4 bằng `src/Colab_Host_Qwen3_VL_4B_T4.ipynb`, mở endpoint qua ngrok (authtoken để trong Colab Secrets) và gửi URL + API key cho nhóm qua chat riêng; viết `find_sweet_spot` trong `src/lab25/sweep.py` và chạy sweep lần đầu (commit `20e25f5`); chạy lại sweep 5 mức 50176–802816 sau khi gold được gán lại (commit `8b0cd74`, `submission/token_sweep.csv`); rà số liệu mục 3 của report. Có dùng trợ lý AI (Claude Code) hỗ trợ viết code, chạy lệnh và kiểm tra kết quả.
+- Điều đã hiểu được: IoU thấp chưa chắc do model kém. Lần sweep đầu IoU chỉ 0,05–0,08 ở cả 4 mức, nhưng vẽ box lên ảnh thì model khoanh đúng lỗ thủng, còn gold khoanh gần cả mặt thùng; sau khi gán lại gold, cả 5 mức đều đạt (IoU 0,58–0,77). Với vùng bằng chứng to và rõ như lỗ thủng này, 48 visual token (50176 px) đã đủ, tăng lên 768 token không làm box tốt hơn rõ mà chỉ tốn thêm bộ nhớ (2863 → 3074 MB). Sweet spot 50176 chỉ là mức thấp nhất đã thử, chưa phải ngưỡng thật.
+- Khó khăn và cách xử lý: `ping` báo 404 khi cấu hình endpoint — route của server là `/v1/chat/completions` nên `VLM_BASE_URL` phải có đúng một lần `/v1`, và URL ngrok cũ sẽ trả 404 khi tunnel đã tắt; kiểm tra bằng `/health` trước rồi mới ping. Kết quả sweep lần đầu không hợp lý nên đối chiếu bằng ảnh thay vì nộp luôn, báo Duyên gán lại gold bằng `annotate_boxes.py` (không sửa tay) rồi chạy lại. Push bị từ chối vì người khác vừa push, phải `git pull --rebase` rồi push lại; nhóm chỉ cho một máy gọi model tại một thời điểm để không hỏng chuỗi trace.
 
 ## NguyenThiDuyen-2A202603698
 
