@@ -1,6 +1,6 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
-**Nhóm:** TODO (khớp `group_name` trong group_info.json)  
+**Nhóm:** Nico  
 **Model & hạ tầng:** TODO (vd: `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok)  
 
 > Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
@@ -12,10 +12,9 @@
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
-| TODO | TODO | Core Pipeline Lead | TODO |
-| TODO | TODO | Stress Test & QA Lead | TODO |
+| Đỗ Minh Hoàng | 2A202603554 | Infra & Sweep Lead | Host Qwen3-VL trên Colab (ngrok), `sweep.py` (`find_sweet_spot`), chạy token sweep, report mục 3; Stress & QA: tổng hợp số liệu report |
+| Nguyễn Đức Huân | 2A202603690 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (`prompts.py`), chạy stress (abstention + injection), report mục 6 |
+| Nguyễn Thị Duyên | 2A202603698 | Data & Probe Lead + Core Pipeline Lead | Ảnh BYOD + gold box, `geometry.py`, `probe.py`, `converter.py`, `enforce_consistency`, `overlay.py`, chạy probe/main/overlays, report mục 0–2, 4, 5, 7; Stress & QA: mục 5 và QA cuối |
 
 ## 1. Dataset (BYOD)
 
