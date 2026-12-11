@@ -20,7 +20,7 @@ Hai người làm song song.
 
 **Chuẩn bị**
 - [x] Fork repo, đặt tên `K5-<LevelHoacLop>-Track3-DAY25-TenNhom-VisionAgent`, giữ public, mời Hoàng và Huân làm collaborator.
-- [ ] Điền `submission/group_info.json` (tên nhóm, 3 thành viên + vai trò, hết chữ TODO) và phần đầu `TEAM.md` (xoá dòng thành viên số 4).
+- [x] Điền `submission/group_info.json` (tên nhóm, 3 thành viên + vai trò, hết chữ TODO) và phần đầu `TEAM.md` (xoá dòng thành viên số 4).
 
 **geometry (làm trước khi lưu gold box)**
 - [ ] `src/lab25/geometry.py`: `box_errors` trước, sau đó `iou`, `prediction_errors`, `wilson_ci`.
