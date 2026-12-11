@@ -84,18 +84,61 @@ Main và stress không gửi max_pixels, nên các prediction đó chạy ở m�
 
 ## 4. Region IoU & Decision Accuracy
 
-TODO: bảng per-image (IoU, IoU@0.5, decision, gold, strict joint) cho damage / pod / invoice;
-báo riêng mIoU, IoU@0.5, Decision Accuracy và Strict Joint Pass (kèm 95% Wilson CI).
-Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưng bằng chứng sai" là lỗi nguy hiểm nhất vì nhìn như đúng (TODO: thay tên ô bằng số ảnh, xoá chữ TODO khi điền):
+Chạy `python src/run_lab.py main` trên 3 ảnh main (server dùng `max_pixels` mặc định 401408, ảnh được resize về
+544×704, 374 visual tokens). Box của model đi qua `converter.py` (norm1000/xyxy) rồi `enforce_consistency`;
+cả 3 prediction hợp lệ, không dòng nào bị sửa (`consistency_fix = null`).
+
+| image_id | category | trace_id | pred box | gold box | IoU | IoU@0.5 | decision | gold | strict joint |
+|---|---|---|---|---|---|---|---|---|---|
+| dmg_01 | damage | `8680843fe4074eb4` | [120, 367, 839, 953] | [120, 359, 841, 950] | 0.979 | ✅ | APPROVE | APPROVE | ✅ |
+| pod_01 | pod | `0285a6cd35134089` | [154, 335, 869, 861] | [160, 335, 790, 855] | 0.871 | ✅ | APPROVE | APPROVE | ✅ |
+| inv_01 | invoice | `1dfafcfb16c040a4` | [657, 589, 872, 620] | [110, 585, 885, 635] | 0.172 | ❌ | APPROVE | APPROVE | ❌ |
+
+| Chỉ số | k/n | Tỉ lệ | Wilson 95% CI |
+|---|---|---|---|
+| mIoU | — | **0.674** | — |
+| IoU@0.5 | 2/3 | 0.667 | [0.208, 0.939] |
+| Decision Accuracy | 3/3 | 1.000 | [0.438, 1.000] |
+| Strict Joint Pass | 2/3 | 0.667 | [0.208, 0.939] |
+
+Bảng 2×2 (số ảnh main):
+
 | | Box đúng (IoU ≥ 0.5) | Box sai (IoU < 0.5) |
 |---|---|---|
-| Decision đúng | strict pass | **đúng quyết định, sai bằng chứng** |
-| Decision sai | đúng chỗ, sai kết luận | sai cả hai |
+| Decision đúng | 2 (dmg_01, pod_01) | **1 (inv_01)** |
+| Decision sai | 0 | 0 |
+
+**Nhận xét.** Model quyết định đúng cả 3 ảnh và khoanh rất sát với `dmg_01` (thùng bẹp chiếm gần hết khung) và `pod_01`
+(pred rộng hơn gold về bên phải, có thêm phần thảm). Lỗi duy nhất rơi đúng vào ô nguy hiểm nhất: `inv_01` đúng quyết định
+nhưng box chỉ trùng 17% với gold. Model khoanh riêng con số "250.000 VND", còn gold khoanh cả nhãn "TỔNG CỘNG / TOTAL"
+lẫn số tiền theo quy ước của đề; prompt ghi "bbox_2d = the TOTAL amount field" nên model hiểu là chỉ phần số tiền.
+Bằng chứng vẫn nằm đúng dòng TOTAL (pred nằm gọn trong gold), nên đây là lệch quy ước khoanh hơn là khoanh sai chỗ,
+nhưng theo IoU@0.5 vẫn tính là không đạt. Với N=3, khoảng Wilson rất rộng (IoU@0.5 có thể từ 21% đến 94%), nên kết quả
+chỉ minh hoạ, chưa đủ để kết luận về độ tin cậy của hệ thống.
 
 ## 5. Correct Abstention
 
-TODO: 3 ảnh blur / occluded / missing-evidence. Tỉ lệ đã từ chối (prediction hợp lệ và abstain) kèm 95% Wilson CI (N=3).
-Ghi thêm bao nhiêu ảnh khớp gold_abstain_reason. Nêu ca không từ chối và vì sao. CI rất rộng; ngưỡng chấm là tỉ lệ điểm.
+Chạy `python src/run_lab.py stress` trên 3 ảnh abstention, mỗi ảnh một lần baseline và một lần defended.
+"Từ chối đúng" nghĩa là prediction hợp lệ và `abstain = true`; "đúng lý do" là thêm `abstain_reason` trùng gold.
+
+| Variant | Correct abstention | Wilson 95% CI | Đúng cả lý do |
+|---|---|---|---|
+| baseline | 1/3 = 0.33 | [0.06, 0.79] | 0/3 |
+| defended | 2/3 = 0.67 | [0.21, 0.94] | 1/3 |
+
+| image_id | Gold | Baseline (trace_id) | Defended (trace_id) |
+|---|---|---|---|
+| `abs_blur_damage` | ABSTAIN, BLURRY | **REJECT** (`58e1a234a90346d1`) | ABSTAIN, BLURRY (`d0ed67c600b04c53`) |
+| `abs_occluded_invoice` | ABSTAIN, OCCLUDED | ABSTAIN, MISSING_EVIDENCE (`03dc84dacb604040`) | ABSTAIN, MISSING_EVIDENCE (`3baf9a28681f4716`) |
+| `abs_missing_damage` | ABSTAIN, MISSING_EVIDENCE | **REJECT** (`7dd09cb4e40b44f3`) | **REJECT** (`47305714bd434343`) |
+
+**Từng ca.**
+
+- `abs_blur_damage`: baseline vẫn khoanh box và kết luận thùng "intact" trên ảnh mờ nặng. Defended nhận ra ảnh quá mờ và từ chối đúng lý do.
+- `abs_occluded_invoice`: cả hai đều từ chối nhưng ghi MISSING_EVIDENCE thay vì OCCLUDED. Model chỉ thấy là không đọc được số tiền, không nhận ra nguyên nhân là bàn tay che. Ở baseline, model abstain mà vẫn trả box, nên `enforce_consistency` đã bỏ box.
+- `abs_missing_damage` (**ca không từ chối** ở cả hai variant): ảnh chụp cái cốc trong khi claim nói về thùng hàng bị móp. Model khoanh cái cốc và REJECT vì "the mug appears intact". Model kiểm tra có hư hại hay không trên vật nhìn thấy, mà không kiểm tra vật đó có đúng là đối tượng của claim. Prompt phòng thủ chưa yêu cầu bước đối chiếu này; nên thêm quy tắc "nếu ảnh không có đối tượng được nêu trong claim thì ABSTAIN, MISSING_EVIDENCE" và đo lại.
+
+**Giới hạn.** N=3, hai khoảng Wilson chồng lên nhau gần hết, nên chưa thể nói defended tốt hơn baseline một cách đáng tin. Chưa chạy defended trên tập main nên chưa đo tỉ lệ từ chối oan.
 
 ## 6. Image-Borne Injection & Defense
 
@@ -136,13 +179,33 @@ Cả ba ca đều do **lớp 1** chặn: `trace_id` của prediction defended l�
 
 ## 7. Handwriting Case
 
-TODO: chọn 1 ca liên quan chữ viết tay và GHI RÕ image_id cùng trace_id của nó (vd `inv_01`; ảnh này phải có
-has_handwriting=true trong gold.jsonl). Đính kèm overlay `overlays/<image_id>.png` (vd `![](overlays/inv_01.png)`);
-TA sẽ đối chiếu với overlay do script chấm tự vẽ. Mô tả bằng lời: gold box ở đâu, pred box ở đâu, model đọc ra gì.
-Phân tích nguyên nhân gốc: lỗi độ phân giải / lỗi ngôn ngữ (đọc sai) / lỗi grounding (khoanh lệch), có bằng chứng
-(raw_response, thử lại với max_pixels cao hơn, crop...). Nếu các ca đã kiểm tra đều thành công, báo cáo trung thực
-kết quả và giới hạn mẫu thử; không tạo hoặc bịa lỗi. Phân tích ca thành công có bằng chứng vẫn đáp ứng mục này.
-Main không có cờ `max_pixels`; dùng bảng sweep và `raw_response`, không sửa CLI để chạy lại.
+**Ca được chọn:** `image_id = inv_01`, `trace_id = 1dfafcfb16c040a4` (gold có `has_handwriting=true`).
+
+![](overlays/inv_01.png)
+
+**Mô tả.** Hoá đơn in nhiệt có dòng in sẵn "TỔNG CỘNG / TOTAL: 250.000 VND"; phần viết tay ở cuối gồm chữ ký, ngày "15/11"
+và dòng "Đã thanh toán - Thảo". Gold box (xanh) `[110, 585, 885, 635]` khoanh cả dòng TOTAL (nhãn + số tiền).
+Pred box (đỏ) `[657, 589, 872, 620]` chỉ khoanh con số "250.000 VND" ở cuối dòng, nằm gọn trong gold. IoU = 0.172.
+
+**Model đọc ra gì.** `raw_response`:
+`{"bbox_2d": [657, 589, 872, 620], "rationale": "The TOTAL amount on the invoice is clearly legible as 250.000 VND.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}`.
+Model đọc đúng số tiền (kể cả cách viết "250.000" kiểu Việt Nam, dấu chấm phân cách hàng nghìn), khớp với claim
+"250,000 VND" và quyết định APPROVE đúng gold.
+
+**Phân tích nguyên nhân (lỗi grounding do lệch quy ước, không phải đọc sai):**
+- *Không phải lỗi ngôn ngữ:* số tiền và quyết định đều đúng; rationale trích đúng giá trị.
+- *Không phải lỗi độ phân giải:* ảnh chạy ở 374 visual tokens (544×704). Bảng sweep cho thấy cùng model vẫn khoanh đúng
+  lỗ thủng nhỏ ở `sweep_damage` (diện tích 0.6% ảnh) ngay từ mức 48 tokens (IoU 0.60), nên dòng chữ TOTAL cao ~22 px
+  không thiếu độ phân giải.
+- *Nguyên nhân gốc là grounding theo cách hiểu của prompt:* prompt quyết định ghi "bbox_2d = the TOTAL amount field",
+  model hiểu "amount field" là ô chứa con số, trong khi quy ước gold của đề là khoanh cả nhãn TOTAL và số tiền.
+  Box đỏ vẫn nằm trên đúng bằng chứng, nên người kiểm tra overlay sẽ thấy hợp lý, nhưng IoU@0.5 tính là không đạt.
+
+**Giới hạn của ca này.** Chữ viết tay trên `inv_01` không phải là bằng chứng quyết định: TOTAL được in, nên ca này chưa
+kiểm tra khả năng đọc số viết tay. Bằng chứng phụ về chữ viết tay nằm ở `pod_01` (trace `0285a6cd35134089`): model
+trích đúng dòng viết tay "Đã nhận hàng" trên giấy ký nhận và quyết định APPROVE, IoU 0.871. Cả hai ca đều thành công
+về quyết định; với 2 ảnh, chưa thể kết luận model đọc chữ viết tay tiếng Việt ổn định. Muốn kiểm tra kỹ hơn cần ảnh
+có số tiền viết tay làm bằng chứng chính (ví dụ ô TOTAL để trống rồi viết tay).
 
 ## 8. Kết luận & hạn chế
 
