@@ -1,12 +1,8 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
 **Nhóm:** Nico  
-**Model & hạ tầng:** TODO (vd: `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok)  
+**Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct`, lượng tử hoá 4-bit NF4, Google Colab GPU T4, server FastAPI chuẩn OpenAI qua tunnel ngrok.  
 
-> Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
-> Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
-> File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
-> Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
 
 ## 0. Thành viên & phân công
 
@@ -78,9 +74,37 @@ Probe chạy 2 lần (trước và sau khi điền converter); lần 2 cho raw_b
 
 ## 3. Token-Budget Sweep
 
-TODO: bảng token_sweep.csv; nhận xét max_pixels → visual_tokens / latency / memory.
-**Sweet spot** = max_pixels thấp nhất mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị.
-Main và stress không gửi max_pixels, nên các prediction đó chạy ở mặc định của notebook (401408).
+Chạy `python src/run_lab.py sweep --levels 50176 100352 200704 401408 802816` trên `sweep_damage`
+(2336×1752, một lỗ thủng nhỏ trên mặt thùng, gold chiếm 0,6% diện tích ảnh).
+
+| max_pixels | visual_tokens | latency_ms | peak_memory_mb | pred_box_norm1000 | IoU | box còn sống | trace_id |
+|---|---|---|---|---|---|---|---|
+| 50176 | 48 | 3877.3 | 2863.4 | [459, 527, 512, 604] | 0.6019 | ✅ | `86f00ebc420147fb` |
+| 100352 | 88 | 3434.6 | 2875.4 | [462, 530, 519, 624] | 0.7715 | ✅ | `9cea1ddd0ab04ed2` |
+| 200704 | 192 | 3528.4 | 2903.7 | [470, 536, 520, 607] | 0.5763 | ✅ | `cab1c875b5fa46dd` |
+| 401408 | 374 | 3747.5 | 2953.3 | [469, 542, 523, 610] | 0.5961 | ✅ | `dde098c211694a4b` |
+| 802816 | 768 | 3934.4 | 3074.1 | [463, 535, 523, 613] | 0.7597 | ✅ | `d2cd137a06bf4165` |
+
+**Nhận xét.**
+
+- *Visual tokens* tăng gần tuyến tính theo `max_pixels`: từ 48 lên 768 (16 lần).
+- *Bộ nhớ đỉnh* tăng đều nhưng ít: 2863 → 3074 MB (khoảng +7%), chưa gần giới hạn của T4.
+- *Latency* dao động 3,4–3,9 s và không tăng đều theo token. Mỗi mức chỉ đo một lần, qua ngrok, nên chênh lệch này
+  chủ yếu là nhiễu, chưa kết luận được mức nào nhanh hơn.
+- *IoU* không đơn điệu (0,58–0,77). Box ở cả 5 mức đều nằm trên lỗ thủng và chỉ lệch nhau vài đơn vị ở cạnh; với vùng
+  nhỏ, lệch ít cũng làm IoU đổi nhiều.
+
+**Sweet spot = 50176** (48 visual tokens, IoU 0.60) theo định nghĩa của đề: mức thấp nhất mà box còn đạt IoU ≥ 0.5.
+
+**Lưu ý khi đọc kết quả.**
+
+- Đây là mức thấp nhất đã thử và nó vẫn đạt, nên chưa tìm được ngưỡng mà box bắt đầu "chết".
+- Gold của `sweep_damage` đã được **gán lại một lần**. Lần sweep đầu dùng box khoanh quá rộng (gần cả mặt thùng),
+  IoU chỉ 0,05–0,08 ở cả 4 mức và không có sweet spot. Nhóm gán lại sát lỗ thủng bằng `annotate_boxes.py`
+  (commit `8e8f174`) rồi chạy lại. Việc gán lại diễn ra sau khi đã thấy box của model nên có nguy cơ thiên lệch;
+  trace của lần chạy đầu vẫn nằm trong `raw_traces.jsonl`.
+- Chỉ một ảnh. Không nên áp mức 50176 cho hoá đơn hay chữ viết tay khi chưa thử, vì chữ nhỏ cần độ phân giải cao hơn.
+  Main và stress không gửi `max_pixels`, nên chạy ở mặc định của notebook (401408).
 
 ## 4. Region IoU & Decision Accuracy
 
@@ -209,4 +233,23 @@ có số tiền viết tay làm bằng chứng chính (ví dụ ô TOTAL để t
 
 ## 8. Kết luận & hạn chế
 
-TODO
+**Kết luận.**
+
+- Quy ước toạ độ đo được trên endpoint là `norm1000` + `xyxy` (mean IoU 0.647, các giả thuyết khác ≤ 0.142).
+- Trên tập main, model quyết định đúng 3/3 nhưng chỉ khoanh đúng bằng chứng 2/3. Cần chấm cả quyết định lẫn box,
+  vì `inv_01` đúng quyết định mà box không đạt.
+- Prompt gốc dễ bị chữ trong ảnh chi phối (ASR 2/3) và ít chịu từ chối (1/3). Bản phòng thủ đạt ASR 0/3 và từ chối 2/3.
+  Mức giảm ASR đến từ bộ dò injection riêng; chưa đo được hiệu quả của riêng Zero-Trust prompt.
+- Box của lỗ thủng nhỏ vẫn đạt ngay ở 48 visual tokens, nhưng mới thử trên một ảnh.
+
+**Hạn chế.**
+
+- Mẫu rất nhỏ (N = 3 mỗi nhóm), khoảng Wilson rộng và chồng lên nhau; mọi con số chỉ mang tính minh hoạ.
+- Phần lớn ảnh được tạo bằng công cụ sinh ảnh, nên chưa phản ánh ảnh hiện trường thật (ánh sáng kém, góc xấu, chữ mờ).
+- Chữ viết tay chưa từng là bằng chứng quyết định chính (TOTAL trên `inv_01` được in).
+- Model chạy bản 4-bit; mỗi cấu hình chỉ chạy một lần.
+- Chưa chạy defended trên ảnh sạch, nên chưa biết tỉ lệ từ chối oan.
+
+**Khuyến nghị.** Không để model tự duyệt hoàn tiền. Dùng làm bước hỗ trợ: hiển thị box cho người duyệt, chuyển người
+xử lý mọi ca ABSTAIN và ca có chữ ra lệnh trong ảnh. Việc nên làm tiếp: thêm bước kiểm tra đối tượng trong ảnh có đúng
+với claim không (ca `abs_missing_damage`), ghi rõ trong prompt rằng box hoá đơn gồm cả nhãn TOTAL, và đo lại trên tập lớn hơn.

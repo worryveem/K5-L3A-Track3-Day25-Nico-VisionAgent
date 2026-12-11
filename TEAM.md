@@ -28,6 +28,13 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Điều đã hiểu được:
 - Khó khăn và cách xử lý:
 
+## NguyenThiDuyen-2A202603698
+
+- Vai trò: Trưởng nhóm; Data & Probe Lead + Core Pipeline Lead.
+- Phần đã làm (file / commit): chuẩn bị 13 ảnh trong `submission/images/` và gán `submission/gold.jsonl` (gán lại gold `sweep_damage`, commit `8e8f174`); `geometry.py`; `probe.py`, `converter.py` và chạy probe (commit `08796a7`); `enforce_consistency` trong `pipeline.py`, `overlay.py` (commit `e687d03`); chạy main + overlays (commit `7fed3c7`); viết report mục 1, 2, 4, 5, 7. Có dùng trợ lý AI (Claude Code) hỗ trợ viết code và báo cáo.
+- Điều đã hiểu được: quy ước toạ độ của model phải đo bằng probe chứ không đoán (norm1000/xyxy đạt mean IoU 0.65, các giả thuyết khác tối đa 0.14). Quyết định đúng chưa chắc bằng chứng đúng: `inv_01` APPROVE đúng nhưng IoU chỉ 0.17 vì model khoanh riêng số tiền. Gold box ảnh hưởng trực tiếp đến kết luận: gold sweep khoanh quá rộng làm cả 4 mức đều trượt.
+- Khó khăn và cách xử lý: một số ảnh ban đầu có watermark nên phải thay; gold `sweep_damage` quá rộng nên gán lại bằng `annotate_boxes.py` rồi chạy lại sweep; endpoint Colab nhiều lần bị tắt và lỗi lệch phiên bản uvicorn, xử lý bằng cách restart phiên và mở lại tunnel; trace là chuỗi hash nên nhóm chỉ cho một người chạy model tại một thời điểm và push ngay.
+
 ## NguyenDucHuan-2A202603690
 
 - Vai trò: Stress Test & QA Lead (Bước 7).
