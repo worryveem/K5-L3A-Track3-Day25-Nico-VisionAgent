@@ -22,8 +22,36 @@ TODO: mô tả ngắn 13 ảnh (ai đóng góp, tự chụp hay tự tạo, ản
 
 ## 2. Convention Probe
 
-TODO: raw_box vs gold_box của 3 ảnh probe, bảng mean IoU của các giả thuyết (scale × order),
-kết luận inferred_scale / inferred_order và vì sao.
+Chạy `python src/run_lab.py probe` trên endpoint Qwen/Qwen3-VL-4B-Instruct của nhóm (Colab T4, 4-bit).
+Probe chỉ yêu cầu model khoanh vùng bằng chứng (không có claim). Server resize ảnh 1536×2048 về
+**544×704** trước khi đưa vào model (`processed_image_wh`), nên giả thuyết `absolute_pixels` được quy đổi theo kích thước này.
+
+**raw_box của model so với gold box (hệ 0–1000, xyxy)**
+
+| image_id | trace_id | raw_box (model) | gold_box_norm1000 | IoU sau converter |
+|---|---|---|---|---|
+| probe_damage | `e9e30982a14e446c` | [222, 397, 439, 619] | [208, 396, 556, 636] | 0.577 |
+| probe_invoice | `9dccb30092f04a56` | [177, 677, 820, 717] | [179, 667, 819, 732] | 0.614 |
+| probe_pod | `f3f72914f56b4119` | [242, 467, 709, 741] | [223, 430, 734, 764] | 0.750 |
+
+**Mean IoU của 6 giả thuyết (scale × order)**
+
+| scale | xyxy | yxyx |
+|---|---|---|
+| norm1000 | **0.6467** | 0.1424 |
+| relative01 | 0.0000 | 0.0000 |
+| absolute_pixels | 0.0474 | 0.0000 |
+
+**Kết luận:** `inferred_scale = norm1000`, `inferred_order = xyxy`, đã điền vào `submission/converter.py`.
+Lý do: giả thuyết này có mean IoU 0.6467, gấp hơn 4 lần giả thuyết đứng thứ hai (norm1000/yxyx 0.1424).
+Các giá trị raw đều là số nguyên trong khoảng 0–1000 và vượt xa kích thước 544×704 ở trục x, nên `relative01`
+(0–1) bị loại hoàn toàn và `absolute_pixels` gần như không trùng gold. Đổi trục (yxyx) làm box lệch hẳn vì
+ảnh probe có vùng bằng chứng không đối xứng theo đường chéo. Cả 3 ảnh đều đạt IoU ≥ 0.5 sau converter.
+
+Prompt probe có ghi mẫu `[x1, y1, x2, y2]` nên kết quả xyxy không bất ngờ, nhưng nhóm vẫn kết luận bằng số đo
+trên endpoint thật chứ không dựa vào tài liệu. Hạn chế: chỉ 3 ảnh và model chạy 4-bit; box của `probe_damage`
+hẹp hơn gold ở phía phải (model chỉ khoanh phần mép rách, gold khoanh cả vùng móp) nên IoU thấp nhất (0.577).
+Probe chạy 2 lần (trước và sau khi điền converter); lần 2 cho raw_box giống hệt lần 1, cả 6 trace đều nằm trong `raw_traces.jsonl`.
 
 ## 3. Token-Budget Sweep
 
