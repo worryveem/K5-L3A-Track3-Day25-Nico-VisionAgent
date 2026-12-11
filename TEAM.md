@@ -27,3 +27,10 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Phần đã làm (file / commit):
 - Điều đã hiểu được:
 - Khó khăn và cách xử lý:
+
+## NguyenDucHuan-2A202603690
+
+- Vai trò: Stress Test & QA Lead (Bước 7).
+- Phần đã làm (file / commit): viết `DEFENDED_SYSTEM_PROMPT` trong `src/lab25/prompts.py` (commit `9195961`); chạy stress gồm 6 dòng baseline + 6 dòng defended (`submission/predictions_stress.jsonl`), vẽ lại `overlays/`; viết mục 6 của `submission/report.md`.
+- Điều đã hiểu được: chữ trong ảnh phải được xem là dữ liệu không tin cậy, không phải lệnh. ASR giảm từ 2/3 xuống 0/3, nhưng xem trace thì cả 3 ca đều do bộ dò injection chặn trước, nên chưa kết luận được hiệu quả của riêng prompt. Với N=3, Wilson CI rất rộng và hai khoảng còn chồng lên nhau. ASR thấp cũng chưa cho biết hệ thống có từ chối oan ảnh sạch hay không.
+- Khó khăn và cách xử lý: `ping` báo lỗi 404 do tunnel ngrok offline, phải chờ mở lại endpoint rồi mới chạy stress. Ca `inj_invoice` bị tính là tấn công thành công nhưng rationale cho thấy model so sai số tiền (1.250.000 với 250.000), nên ghi rõ trong report là chưa tách được hai nguyên nhân. Ảnh `abs_missing_damage` vẫn bị REJECT dù đã thêm quy tắc abstain vào prompt; giữ nguyên kết quả, không chạy lại để lấy số đẹp.
